@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: DarrylGamroth/pipewireao-spa-plugins-core
-          ref: 4eff0b558e208921c2658f00fa3a47c201591dab
+          ref: 2a058522e3ff45c7bc6b8eebb5304b2fb3ee5ea4
           path: core-headers
           persist-credentials: false
 

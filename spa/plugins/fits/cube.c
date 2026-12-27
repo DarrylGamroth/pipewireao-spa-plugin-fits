@@ -214,9 +214,9 @@ int fits_cube_open(struct fits_cube **result,
 				"FITS dimensions do not match the configured sample rank");
 		goto error;
 	}
-	if (axes[0] <= 0 || axes[0] > UINT32_MAX ||
+	if (axes[0] <= 0 || axes[0] > INT32_MAX ||
 			(options->sample_rank == 2 &&
-			 (axes[1] <= 0 || axes[1] > UINT32_MAX)) ||
+			 (axes[1] <= 0 || axes[1] > INT32_MAX)) ||
 			(dimensions > (int)options->sample_rank &&
 			 axes[options->sample_rank] <= 0)) {
 		res = fail(message, message_size, -EOVERFLOW,
@@ -231,8 +231,7 @@ int fits_cube_open(struct fits_cube **result,
 	}
 	plane_elements = (uint64_t)axes[0] *
 			(options->sample_rank == 2 ? (uint64_t)axes[1] : 1u);
-	if (plane_elements > SIZE_MAX ||
-			plane_elements > SIZE_MAX / cube->info.element_size ||
+	if (plane_elements > PTRDIFF_MAX / cube->info.element_size ||
 			plane_elements > LONGLONG_MAX) {
 		res = fail(message, message_size, -EOVERFLOW,
 				"FITS image plane is too large");
@@ -296,7 +295,7 @@ int fits_cube_read_plane(struct fits_cube *cube, uint64_t sample,
 		required = cube->info.plane_size;
 	} else if (output == FITS_CUBE_OUTPUT_GRAY16) {
 		datatype = TUSHORT;
-		if (cube->info.plane_elements > SIZE_MAX / sizeof(uint16_t))
+		if (cube->info.plane_elements > PTRDIFF_MAX / sizeof(uint16_t))
 			return -EOVERFLOW;
 		required = cube->info.plane_elements * sizeof(uint16_t);
 	} else {
