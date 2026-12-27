@@ -15,7 +15,7 @@
 #include <pipewire/pipewire.h>
 #include <spa/pod/parser.h>
 
-#include <pipewireao-plugins/discard.h>
+#include <spa/param/discard.h>
 #include <pipewireao-plugins/fits.h>
 
 #define IMAGE_WIDTH 4u
