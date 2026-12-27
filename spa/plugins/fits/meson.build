@@ -58,13 +58,16 @@ if get_option('tests').allowed()
       default_value: pipewire_pkg_dep.get_variable(pkgconfig: 'prefix') / 'share' / 'pipewire-ao') / 'pipewire-ao',
     required: false,
   )
-  if pipewire_daemon.found() and is_variable('discard_lib')
+  # SDK 5 installs discard with the daemon, outside the FITS source tree.
+  discard = spa_pkg_dep.get_variable(pkgconfig: 'plugindir') / 'discard/libspa-pipewireao-discard.so'
+  if pipewire_daemon.found() and fs.is_file(discard)
     python = import('python').find_installation('python3')
     fits_discard_live_test = executable(
       'spa-fits-discard-live-test',
       '../../../tests/fits/test-discard-live.c',
       dependencies: [spa_dep, pipewire_dep, cfitsio_dep],
       include_directories: plugin_include,
+      c_args: ['-Wno-pedantic'],
     )
     fits_discard_live_env = environment()
     fits_discard_live_env.set(
@@ -92,7 +95,7 @@ if get_option('tests').allowed()
         pipewire_daemon.full_path(),
         files('../../../tests/fits/test-discard-live.conf.in'),
       ],
-      depends: [fits_discard_live_test, fits_lib, discard_lib],
+      depends: [fits_discard_live_test, fits_lib],
       env: fits_discard_live_env,
       timeout: 20,
     )

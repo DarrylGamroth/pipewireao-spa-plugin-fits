@@ -47,7 +47,7 @@ Header labels. No device, simulator or service was started.
 
 ## CI and coverage
 
-GitHub Actions builds and tests against PipeWireAO 4.0.5 on Debian 13.
+GitHub Actions builds and tests against PipeWireAO 5.0.0 on Debian 13.
 FITS cube I/O, the factory, and the SPA source with generated FITS fixtures.
 
 CI requires more than 90% line coverage for the code compiled in this

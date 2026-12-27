@@ -2,6 +2,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <spa/support/plugin.h>
 
@@ -18,8 +19,9 @@ int main(int argc, char *argv[])
 	spa_assert_se(argc == 2);
 	library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
 	spa_assert_se(library != NULL);
-	enumerate = (spa_handle_factory_enum_func_t)dlsym(library,
-			SPA_HANDLE_FACTORY_ENUM_FUNC_NAME);
+	void *symbol = dlsym(library, SPA_HANDLE_FACTORY_ENUM_FUNC_NAME);
+	_Static_assert(sizeof(symbol) == sizeof(enumerate), "dlsym pointer size");
+	memcpy(&enumerate, &symbol, sizeof(enumerate));
 	spa_assert_se(enumerate != NULL);
 	spa_assert_se(enumerate(&factory, &index) == 1);
 	spa_assert_se(factory != NULL &&

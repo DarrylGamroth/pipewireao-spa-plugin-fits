@@ -414,6 +414,51 @@ static void check_node_contract(struct spa_handle *handle, struct spa_node *node
 			SPA_IO_Buffers, &invalid, sizeof(invalid) - 1) == -EINVAL);
 }
 
+/* Build a sparse, single-row float HDU. Negotiate without reading pixels. */
+static void test_wide_source(const struct spa_handle_factory *factory)
+{
+	for (unsigned bit = 31; bit <= 32; bit++) {
+		const uint32_t width = 1u << (bit - 2);
+		for (uint32_t n = width - 1; n <= width + 1; n++) {
+			char path[] = "/tmp/fits-wide-XXXXXX";
+			char header[2881];
+			int fd = mkstemp(path);
+			const int64_t bytes = (int64_t)n * 4;
+			struct source_case test = { .path = path, .sample_rank = 2 };
+			struct param_result capture = { .expected = SPA_ID_INVALID };
+			struct spa_handle *handle;
+			struct spa_hook listener;
+			int64_t size = 0, stride = 0;
+
+			spa_assert_se(fd >= 0);
+			int used = snprintf(header, sizeof(header),
+					"%-80s%-80s%-80sNAXIS1  = %20u%50s%-80s%-80s",
+					"SIMPLE  =                    T", "BITPIX  =                  -32",
+					"NAXIS   =                    2", n, "", "NAXIS2  =                    1", "END");
+			spa_assert_se(used == 6 * 80);
+			memset(header + used, ' ', 2880 - used);
+			spa_assert_se(write(fd, header, 2880) == 2880);
+			spa_assert_se(ftruncate(fd, 2880 + (bytes + 2879) / 2880 * 2880) == 0);
+			spa_assert_se(close(fd) == 0);
+
+			struct spa_node *node = make_node(factory, &test, "poll", NULL, 0, &handle);
+			spa_assert_se(unlink(path) == 0);
+			spa_assert_se(spa_node_add_listener(node, &listener, &node_events, &capture) == 0);
+			struct spa_pod *format = enum_one(node, &capture, SPA_PARAM_EnumFormat, 0);
+			spa_assert_se(spa_node_port_set_param(node, SPA_DIRECTION_OUTPUT, 0,
+					SPA_PARAM_Format, 0, format) == 0);
+			struct spa_pod *buffers = enum_one(node, &capture, SPA_PARAM_Buffers, 0);
+			spa_assert_se(spa_pod_parse_object(buffers, SPA_TYPE_OBJECT_ParamBuffers, NULL,
+					SPA_PARAM_BUFFERS_size, SPA_POD_Long(&size),
+					SPA_PARAM_BUFFERS_stride, SPA_POD_Long(&stride)) >= 0);
+			spa_assert_se(size == bytes && stride == bytes);
+			spa_hook_remove(&listener);
+			spa_assert_se(handle->clear(handle) == 0);
+			free(handle);
+		}
+	}
+}
+
 static void run_source(const struct spa_handle_factory *factory,
 		const struct source_case *test, const char *readiness)
 {
@@ -438,7 +483,7 @@ static void run_source(const struct spa_handle_factory *factory,
 	struct spa_node *node;
 	struct spa_pod *format, *buffers_param;
 	uint8_t negotiated_storage[2048];
-	int32_t payload_size = 0;
+	int64_t payload_size = 0;
 	uint32_t cycle, id, i, second_pass = 0;
 	uint32_t cycles = test->loop != NULL && spa_streq(test->loop, "false") ?
 			(test->sample_rank == 1 ? 3u : 2u) : N_BUFFERS * 2u;
@@ -560,7 +605,7 @@ static void run_source(const struct spa_handle_factory *factory,
 	buffers_param = enum_one(node, &capture, SPA_PARAM_Buffers, 0);
 	spa_assert_se(spa_pod_parse_object(buffers_param,
 			SPA_TYPE_OBJECT_ParamBuffers, NULL,
-			SPA_PARAM_BUFFERS_size, SPA_POD_Int(&payload_size)) >= 0);
+			SPA_PARAM_BUFFERS_size, SPA_POD_Long(&payload_size)) >= 0);
 	spa_assert_se(payload_size == (int32_t)test->expected_size);
 	spa_assert_se(enum_one(node, &capture, SPA_PARAM_Format, 0) != NULL);
 	for (i = 0; i < N_BUFFERS; i++) {
@@ -722,7 +767,7 @@ static void run_row_source(const struct spa_handle_factory *factory,
 	struct spa_handle *handle;
 	struct spa_node *node;
 	struct spa_pod *format, *buffers_param;
-	int32_t payload_size = 0;
+	int64_t payload_size = 0;
 	int64_t previous_pts = SPA_TIME_INVALID;
 	uint32_t cycle, cycles = force_overload ? 2u : force_backlog ? 4u : 6u;
 	uint32_t id, i;
@@ -777,7 +822,7 @@ static void run_row_source(const struct spa_handle_factory *factory,
 	buffers_param = enum_one(node, &capture, SPA_PARAM_Buffers, 0);
 	spa_assert_se(spa_pod_parse_object(buffers_param,
 			SPA_TYPE_OBJECT_ParamBuffers, NULL,
-			SPA_PARAM_BUFFERS_size, SPA_POD_Int(&payload_size)) >= 0);
+			SPA_PARAM_BUFFERS_size, SPA_POD_Long(&payload_size)) >= 0);
 	spa_assert_se(payload_size == 4 * (int32_t)sizeof(uint16_t));
 	for (i = 0; i < N_BUFFERS; i++) {
 		init_buffer(&storage[i], (uint32_t)payload_size);
@@ -1120,8 +1165,9 @@ int main(int argc, char *argv[])
 	make_image_cube(image_path, sizeof(image_path));
 	library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
 	spa_assert_se(library != NULL);
-	enumerate = (spa_handle_factory_enum_func_t)dlsym(library,
-			SPA_HANDLE_FACTORY_ENUM_FUNC_NAME);
+	void *symbol = dlsym(library, SPA_HANDLE_FACTORY_ENUM_FUNC_NAME);
+	_Static_assert(sizeof(symbol) == sizeof(enumerate), "dlsym pointer size");
+	memcpy(&enumerate, &symbol, sizeof(enumerate));
 	spa_assert_se(enumerate != NULL);
 	spa_assert_se(enumerate(&factory, &index) == 1);
 	spa_assert_se(factory != NULL &&
@@ -1185,6 +1231,7 @@ int main(int argc, char *argv[])
 	run_row_source(factory, image_path, "poll", false, false, "row-major", false);
 	run_row_source(factory, image_path, "poll", false, false, NULL, true);
 	run_row_source(factory, image_path, "timerfd", false, false, NULL, true);
+	test_wide_source(factory);
 	test_properties(factory, image_path);
 	test_layout_options(factory, vector_path, image_path);
 	test_row_options(factory, vector_path, image_path);

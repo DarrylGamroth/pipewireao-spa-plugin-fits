@@ -834,7 +834,7 @@ static size_t output_size(const struct impl *self)
 			self->cube_info.plane_elements * sizeof(uint16_t);
 }
 
-static uint32_t output_stride(const struct impl *self)
+static size_t output_stride(const struct impl *self)
 {
 	size_t element_size = self->output_mode == OUTPUT_MODE_ROW_BLOCK ?
 			sizeof(uint16_t) : self->port.output == OUTPUT_NDARRAY ?
@@ -874,9 +874,9 @@ static int build_port_param(struct impl *self, uint32_t id, uint32_t index,
 				SPA_PARAM_BUFFERS_buffers,
 				SPA_POD_CHOICE_RANGE_Int(8, MIN_BUFFERS, MAX_BUFFERS),
 				SPA_PARAM_BUFFERS_blocks, SPA_POD_Int(1),
-				SPA_PARAM_BUFFERS_size, SPA_POD_Int((int32_t)size),
+				SPA_PARAM_BUFFERS_size, SPA_POD_Long((int64_t)size),
 				SPA_PARAM_BUFFERS_stride,
-				SPA_POD_Int((int32_t)output_stride(self)),
+				SPA_POD_Long((int64_t)output_stride(self)),
 				SPA_PARAM_BUFFERS_dataType,
 				SPA_POD_CHOICE_FLAGS_Int((1u << SPA_DATA_MemPtr) |
 						(1u << SPA_DATA_MemFd)));
@@ -1170,7 +1170,8 @@ static int process_row_block(struct impl *self, uint64_t now)
 	struct spa_data *data;
 	const uint16_t *source;
 	uint64_t sequence, sample, pts;
-	uint32_t block, first_row, size, header_flags = 0;
+	uint32_t block, first_row, header_flags = 0;
+	size_t size;
 	int due, res;
 
 	if (self->port.io->status == SPA_STATUS_HAVE_DATA)
@@ -1197,7 +1198,7 @@ static int process_row_block(struct impl *self, uint64_t now)
 		return -EPROTO;
 	}
 	data = &output->buffer->datas[0];
-	size = (uint32_t)output_size(self);
+	size = output_size(self);
 	first_row = block * self->row_block_rows;
 	source = self->preloaded_frames +
 			(size_t)sample * self->cube_info.plane_elements +
@@ -1212,7 +1213,7 @@ static int process_row_block(struct impl *self, uint64_t now)
 		.header_flags = header_flags,
 		.offset = 0,
 		.size = size,
-		.stride = (int32_t)output_stride(self),
+		.stride = (int64_t)output_stride(self),
 		.header_offset = first_row,
 		.sequence = sequence,
 		.pts = (int64_t)pts,
@@ -1245,7 +1246,8 @@ static int process_source(struct impl *self, bool timer_release)
 	struct buffer *output;
 	struct spa_data *data;
 	uint64_t now = 0, sequence, sample, pts;
-	uint32_t recycled_id, size;
+	uint32_t recycled_id;
+	size_t size;
 	bool discontinuity;
 	int res;
 
@@ -1311,14 +1313,14 @@ static int process_source(struct impl *self, bool timer_release)
 		return_buffer(self, output);
 		return res;
 	}
-	size = (uint32_t)output_size(self);
+	size = output_size(self);
 	publication = (struct pwao_image_frame) {
 		.data_index = 0,
 		.header_flags = (discontinuity || self->discontinuity) ?
 				SPA_META_HEADER_FLAG_DISCONT : 0,
 		.offset = 0,
 		.size = size,
-		.stride = (int32_t)output_stride(self),
+		.stride = (int64_t)output_stride(self),
 		.sequence = sequence,
 		.pts = (int64_t)pts,
 	};
@@ -1382,10 +1384,10 @@ static int preload_row_frames(struct impl *self)
 	uint64_t sample;
 	int res;
 
-	if (self->cube_info.plane_elements > SIZE_MAX / sizeof(uint16_t))
+	if (self->cube_info.plane_elements > PTRDIFF_MAX / sizeof(uint16_t))
 		return -EOVERFLOW;
 	frame_size = self->cube_info.plane_elements * sizeof(uint16_t);
-	if (self->cube_info.samples > SIZE_MAX / frame_size)
+	if (self->cube_info.samples > PTRDIFF_MAX / frame_size)
 		return -EOVERFLOW;
 	total_size = (size_t)self->cube_info.samples * frame_size;
 	self->preloaded_frames = malloc(total_size);
@@ -1613,10 +1615,7 @@ static int init(const struct spa_handle_factory *factory SPA_UNUSED,
 	}
 	cube_info = fits_cube_get_info(self->cube);
 	self->cube_info = *cube_info;
-	if (self->cube_info.plane_size > INT32_MAX ||
-			self->cube_info.plane_elements > INT32_MAX / sizeof(uint16_t) ||
-			(uint64_t)self->cube_info.width * self->cube_info.element_size >
-					INT32_MAX) {
+	if (self->cube_info.plane_elements > PTRDIFF_MAX / sizeof(uint16_t)) {
 		res = -EOVERFLOW;
 		goto error;
 	}
