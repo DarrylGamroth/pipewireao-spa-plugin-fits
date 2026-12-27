@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: DarrylGamroth/pipewireao-spa-plugins-core
-          ref: 2a058522e3ff45c7bc6b8eebb5304b2fb3ee5ea4
+          ref: 39c106e94395affda09cea1cc78af76bd727428c
           path: core-headers
           persist-credentials: false
 
@@ -76,6 +76,8 @@ jobs:
           gcovr --root . --lcov build-coverage/coverage-c.info --print-summary build-coverage
           sed -i "s|^SF:${PWD}/|SF:|" build-coverage/coverage-c.info
           grep -Eq '^LF:[1-9]' build-coverage/coverage-c.info
+          # The gate counts lines. Preserve the complete LCOV file in the test artifact.
+          sed -nE '/^(TN|SF|DA|LH|LF):|^end_of_record$/p' build-coverage/coverage-c.info > build-coverage/lines-c.info
 
       - name: Save coverage reports and test logs
         if: ${{ !cancelled() }}
@@ -92,7 +94,7 @@ jobs:
         with:
           use_oidc: true
           disable_search: true
-          files: build-coverage/coverage-c.info
+          files: build-coverage/lines-c.info
           fail_ci_if_error: true
 
       - name: Require more than 90% line coverage
