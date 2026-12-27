@@ -39,17 +39,17 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: DarrylGamroth/pipewireao-spa-plugins-core
-          ref: 01df204f30f463308add6a2bc3f7ad649bd66382
+          ref: 1ba5e3948e4347c3c6e85dd04869adf463b363c7
           path: core-headers
           persist-credentials: false
 
-      - name: Install PipeWireAO 4.0.5
+      - name: Install PipeWireAO 5.0.0
         run: |
           prefix="$RUNNER_TEMP/pipewireao"
-          archive="$RUNNER_TEMP/PipeWireAO.v4.0.5.x86_64-linux-gnu.tar.gz"
+          archive="$RUNNER_TEMP/PipeWireAO.v5.0.0.x86_64-linux-gnu.tar.gz"
           curl --fail --silent --show-error --location --retry 3 --output "$archive" \
-            "https://github.com/DarrylGamroth/PipeWireAO_jll.jl/releases/download/PipeWireAO-v4.0.5+0/PipeWireAO.v4.0.5.x86_64-linux-gnu.tar.gz"
-          printf '%s  %s\n' 3ec7fa12811af376adeebb85985b552a13752cdf95a9c1bc6f42aaa2fb4f1828 "$archive" | sha256sum --strict --check -
+            "https://github.com/DarrylGamroth/PipeWireAO_jll.jl/releases/download/PipeWireAO-v5.0.0+0/PipeWireAO.v5.0.0.x86_64-linux-gnu.tar.gz"
+          printf '%s  %s\n' a6b87827d66c22b8f9f34d0ae84a38a6afd7f9b2358383b6abbc49676bf5676e "$archive" | sha256sum --strict --check -
           mkdir "$prefix"
           tar -xzf "$archive" -C "$prefix"
           echo "PKG_CONFIG_PATH=$prefix/lib/pkgconfig:$prefix/share/pkgconfig" >> "$GITHUB_ENV"

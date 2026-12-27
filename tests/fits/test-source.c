@@ -438,7 +438,7 @@ static void run_source(const struct spa_handle_factory *factory,
 	struct spa_node *node;
 	struct spa_pod *format, *buffers_param;
 	uint8_t negotiated_storage[2048];
-	int32_t payload_size = 0;
+	int64_t payload_size = 0;
 	uint32_t cycle, id, i, second_pass = 0;
 	uint32_t cycles = test->loop != NULL && spa_streq(test->loop, "false") ?
 			(test->sample_rank == 1 ? 3u : 2u) : N_BUFFERS * 2u;
@@ -560,7 +560,7 @@ static void run_source(const struct spa_handle_factory *factory,
 	buffers_param = enum_one(node, &capture, SPA_PARAM_Buffers, 0);
 	spa_assert_se(spa_pod_parse_object(buffers_param,
 			SPA_TYPE_OBJECT_ParamBuffers, NULL,
-			SPA_PARAM_BUFFERS_size, SPA_POD_Int(&payload_size)) >= 0);
+			SPA_PARAM_BUFFERS_size, SPA_POD_Long(&payload_size)) >= 0);
 	spa_assert_se(payload_size == (int32_t)test->expected_size);
 	spa_assert_se(enum_one(node, &capture, SPA_PARAM_Format, 0) != NULL);
 	for (i = 0; i < N_BUFFERS; i++) {
@@ -722,7 +722,7 @@ static void run_row_source(const struct spa_handle_factory *factory,
 	struct spa_handle *handle;
 	struct spa_node *node;
 	struct spa_pod *format, *buffers_param;
-	int32_t payload_size = 0;
+	int64_t payload_size = 0;
 	int64_t previous_pts = SPA_TIME_INVALID;
 	uint32_t cycle, cycles = force_overload ? 2u : force_backlog ? 4u : 6u;
 	uint32_t id, i;
@@ -777,7 +777,7 @@ static void run_row_source(const struct spa_handle_factory *factory,
 	buffers_param = enum_one(node, &capture, SPA_PARAM_Buffers, 0);
 	spa_assert_se(spa_pod_parse_object(buffers_param,
 			SPA_TYPE_OBJECT_ParamBuffers, NULL,
-			SPA_PARAM_BUFFERS_size, SPA_POD_Int(&payload_size)) >= 0);
+			SPA_PARAM_BUFFERS_size, SPA_POD_Long(&payload_size)) >= 0);
 	spa_assert_se(payload_size == 4 * (int32_t)sizeof(uint16_t));
 	for (i = 0; i < N_BUFFERS; i++) {
 		init_buffer(&storage[i], (uint32_t)payload_size);
